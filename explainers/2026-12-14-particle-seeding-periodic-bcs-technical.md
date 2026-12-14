@@ -285,6 +285,45 @@ In `userchk`:
 
 ---
 
+## 6. `room5x5_periodic`: fluid-only spin-up of the periodic room
+
+### Setup
+
+- **Copied from** `room5x5_particles_periodic`: `room.box` (`P` faces in x and z), `SIZE`, `room.usr`, `ppiclf_user.f`, `PPICLF_USER.h`, scripts, and the already generated `room.re2`/`room.ma2` (18,075 vertices after the periodic merge).
+- **`room.par` changes:**
+
+```ini
+startFrom = room0.ini time=0   # room5x5_v2 field at t = 100 s (60 deg, walled)
+endTime = 100                  # s of physical time
+writeInterval = 2500           # steps -> every 2 s at dt = 8e-4
+userParam05 = 0                # particles off: ppiclF is never initialised
+```
+
+- **Build:** ppiclF is still linked (the same `room.usr` is used), so `./build_ppiclf.sh` then `./makenek room`; both succeeded.
+- **Batch:** bala1s-b, 64 ranks, 1-day limit; test.batch on hpg-dev.
+- **Restart from a walled field:** the walled velocity field is a valid initial condition on the periodic mesh (same elements). Values on the former x/z walls (zero velocity) are simply overwritten by the dynamics; the first ~seconds are a transient.
+
+### Smoke test
+
+200 steps on hpg-dev, 32 ranks, about 70 s wall time:
+
+```
+room5x5: ACH   5.00  vane angle  60.0 deg  ->  inlet speed   1.3254 m/s
+room5x5: periodic in x, z:           1           1
+room5x5: fluid-only run (no ppiclF)
+Step    200, t= 1.6000000E-01, DT= 8.0000000E-04, C=  0.101
+```
+
+Max CFL 0.110, no NaNs, no errors.
+
+### Spin-up
+
+Submitted for 100 s (125,000 steps), about 7 h expected from the v2 spin-up timing.
+
+**After it finishes:** check CFL and NaNs in the log; compare early and late slices with `tools/nek_slices.py` to see whether the periodic flow has settled; copy the last field to `../room5x5_particles_periodic/room0.ini`. Without time-averaging, settling can only be judged by eye from slices (or from a probe history, which is not written yet).
+
+---
+
 ## Open decisions and next steps
 
 1. **Production seeding run (v2):**
@@ -292,12 +331,11 @@ In `userchk`:
    - The rank count (≥ 128 planned; LPART headroom is about 18 M at 128 ranks).
    - The node count for about 1.9 GB per rank.
    - The par output interval: about 1–2 TB at 1 s. Check `blue_quota`.
-2. **Periodic flow spin-up:** the periodic room currently starts from the walled-room field. It needs its own fluid spin-up (periodic `room5x5_v2`-style) before particle statistics mean anything.
+2. **Periodic flow spin-up:** running (section 6). Open: is 100 s enough? Decide after looking at the slices; a probe or volume-averaged kinetic-energy history in `userchk` would make this quantitative.
 3. **Multi-room stages:** the crossing counters carry over directly. Stage 2 (periodic in x only) needs only the `P` faces in x; the detection and the wall-damping switch are already per direction.
 4. **ppiclF upstream bug:** report the `y1` reflection in `RemoveParticle`, or patch it locally if the built-in periodicity is ever used.
 5. **Housekeeping:**
-   - Restore `room.par` from `room.par.prod` in the v2 and periodic folders.
-   - Commit `tools/par_vtu.py` and this folder.
+   - Done: production `room.par` restored in the v2 and periodic folders; `tools/par_vtu.py` and this folder committed.
    - Fix the execute bits in the older folders.
    - Decide whether to apply the array fix to the fluid-only cases for consistency.
 6. **Still waiting:** time-averaging (`room5x5_v3`), the ACH for the 5×5 room, inlet injection, and 40° vs 60° for production.

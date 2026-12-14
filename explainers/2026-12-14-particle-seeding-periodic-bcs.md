@@ -43,13 +43,19 @@ Summary. The full record is in `2026-12-14-particle-seeding-periodic-bcs-technic
 - **Script permissions:** the committed scripts had no execute bit, so `./makenek` failed with "Permission denied". The new folders are fixed; `room5x5_particles` still needs `bash ./makenek`.
 - **hpg-dev queue:** the first test sat pending under `--qos=bala1s`. It was resubmitted with `bala1s-b`, which hpg-dev accepted.
 
+## 6. `room5x5_periodic`: fluid-only spin-up of the periodic room
+
+- **Why:** the periodic particle case started from the walled v2 field, so its flow is not yet periodic-developed.
+- **Setup:** a copy of `room5x5_particles_periodic` (same mesh, `P` faces in x and z) with particles off (`userParam05 = 0`), restarting from the v2 field at t = 100 s and running another 100 s, field files every 2 s.
+- **Smoke test (200 steps):** start-up reported periodic in x and z, fluid-only, 60° / 1.3254 m/s inlet; max CFL 0.110, no NaNs.
+- **Spin-up:** 100 s submitted on bala1s-b (64 ranks, ~7 h expected). Its last field becomes `room0.ini` for `room5x5_particles_periodic`.
+
 ## Open decisions and next steps
 
 - **Production seeding run:** batch size, rank count (≥ 128 planned) and par output interval. At 1000 particles every 0.1 s for 1440 s, the par files alone come to about 1–2 TB.
-- **Periodic flow:** the periodic room starts from the walled-room field. It needs its own spin-up before the particle statistics mean anything.
+- **Periodic flow:** spin-up running (section 6). When it finishes, check CFL/NaNs and slices for a settled flow, then copy the last field to `room5x5_particles_periodic/room0.ini`.
 - **Housekeeping:**
-  - Restore `room.par` from `room.par.prod` in the v2 and periodic folders.
-  - Commit `tools/par_vtu.py`.
-  - Set the execute bits in the older folders.
+  - Done: production `room.par` restored in the v2 and periodic folders; `tools/par_vtu.py` committed.
+  - Still open: set the execute bits in the older folders.
 - **Upstream ppiclF:** report the suspected `y1` wrap bug in `ppiclf_solve_RemoveParticle`, or patch it locally if we ever switch to the built-in periodicity.
 - **Still waiting:** time-averaging (`room5x5_v3`), the ACH choice, and inlet injection.
