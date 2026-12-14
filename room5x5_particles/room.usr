@@ -227,7 +227,7 @@ c     LANGEVIN MODEL - KRISHNA 02/26/2022
      >       vyy(lx1,ly1,lz1,lelv), vyz(lx1,ly1,lz1,lelv),
      >       vzx(lx1,ly1,lz1,lelv), vzy(lx1,ly1,lz1,lelv),
      >       vzz(lx1,ly1,lz1,lelv),
-     >       wrx_grad(ly1,lz1,lelz,lely), wlx_grad(ly1,lz1,lelz,lely),
+     >       wrx_grad(ly1,lz1,lely,lelz), wlx_grad(ly1,lz1,lely,lelz),
 c      real*8 wx(ly1,lz1,lelz*lely)
      >       wry_grad(lz1,lx1,lelz,lelx),wly_grad(lz1,lx1,lelz,lelx),
 c      real*8 wy(lz1,lx1,lelz*lelx)
