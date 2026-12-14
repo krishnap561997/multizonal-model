@@ -24,6 +24,8 @@ for particles crossing periodic boundaries / zones.
 | `room5x5/` | fluid-only spin-up (baseline, 40° vanes) | `userParam05 = 0`, no `startFrom`, `endTime = 600` |
 | `room5x5_v2/` | fluid-only spin-up with 60° vanes (jets aimed more at the floor for the smaller room) | `userParam07 = 60`, `endTime = 100`; inlet 1.3254 m/s (same vertical velocity as 40°) |
 | `room5x5_particles/` | particle stage, restarts from `room0.ini` = last field of `room5x5` | `userParam05 = 1`, 5 M particles, re-seeding every 1 s |
+| `room5x5_particles_v2/` | periodic seeding: a fresh uniform batch every 0.1 s, batches accumulate | 60°, `userParam11 = 0.1` (interval), `userParam12 = 1000` (per batch), `userParam08 = 1000` (t = 0), top-up off, `endTime = 1440` |
+| `room5x5_particles_periodic/` | room periodic in x and z (flow + particles), signed per-particle crossing counters | 60°, `P` faces in `room.box`, rprop 18/19 = net crossings in x/z, t = 0 seeding only (5 M) |
 
 `base-case/`, `base-case2/` are the earlier failed attempts; `docs/base-case-to-room5x5.md` explains
 why they failed and what room5x5 changed. Each `room5x5*` folder also has `test.batch` (hpg-dev,
@@ -63,7 +65,10 @@ sbatch room.batch     # account bala1s, qos bala1s-b (4-day limit), 1 node, 64 r
 ```
 - Quick tests: `sbatch test.batch` (hpg-dev, `--qos=bala1s`, 32 ranks). Before it, copy `room.par`
   to `room.par.prod` and set `stopAt = numSteps`, `numSteps = 200`; restore afterwards.
-  hpg-dev may not accept the burst QOS. A 200-step fluid test takes about 1.5 min (0.41 s/step on 32 ranks).
+  hpg-dev accepted `--qos=bala1s-b` on 2026-12-14 (`sbatch --qos=bala1s-b test.batch`); `bala1s` sat pending.
+  A 200-step fluid test takes about 1.5 min (0.41 s/step on 32 ranks).
+- The committed scripts in the older case folders lack the execute bit: run them as `bash ./makenek room`
+  (or `chmod +x`). The two new particle folders are fixed.
 - Never run `nek5000` on a login node. Compiling there is fine.
 - Logs: `logfile_<jobid>.out`. Healthy start-up prints the line
   `room5x5: ACH 5.00 vane angle 40.0 deg -> inlet speed 1.7857 m/s`, and the CFL number `C=`
@@ -123,7 +128,10 @@ sbatch room.batch     # account bala1s, qos bala1s-b (4-day limit), 1 node, 64 r
 - System python3 has no matplotlib. A working env (numpy, scipy, matplotlib) is
   `/blue/bala1s/krishnap.kalivel/TLFHydrodynamics/thinfilm-closure-ml/software/envs/thinfilm-ml-py311/bin/python`
   (another project's env: use it, don't modify it).
+- `tools/par_vtu.py A.vtu [B.vtu]`: reads ppiclF par/parout VTU files. With one file it prints a summary (positions, sizes,
+  birth ranks); with two it lists the particles in A missing from B (matched on tag01..03). Run with the python env below.
 - PNG output is gitignored; plots go in `<case>/plots/`.
+- Session write-ups go in `explainers/` (summary + `-technical` file per session; preferences in `explainers/README.md`).
 
 ## Current status (update this section as work progresses)
 _Last updated 2026-12-14._
@@ -136,11 +144,25 @@ _Last updated 2026-12-14._
   `room0.f00052` (t = 100 s) can serve as the restart field for averaging (v3) or as `room0.ini`
   for a 60° particle run. `room.batch` is now set to `--qos=bala1s`, 1 day.
 - **room5x5_particles**: hpg-dev 200-step test passed, job 48433337 (2.5 M particles, 32 ranks,
-  restarted from the t = 0.16 s room5x5 test field). Re-seeding worked (1,339 and 1,430 particles
-  replaced at t = 0.08 and 0.16 s), max CFL 0.143, no NaNs, 1.39 s/step, 22.2 GB total memory;
-  each par file is about 290 MB at 2.5 M particles. For the test, userParam01 = 100 and
-  userParam09 = 0.08; production `room.par` is restored. Test output (`par0000*.vtu`, `parout*`,
-  `logfile_*`) is still in the folder. A real particle run needs a spun-up `room0.ini`, which doesn't exist yet.
+  restarted from the t = 0.16 s room5x5 test field). Re-seeding worked, max CFL 0.143, no NaNs, 1.39 s/step,
+  22.2 GB total memory, ~290 MB per par file at 2.5 M. That test predates the wall-damping fix below (it was
+  harmless there only because the flow was near rest). Test output is still in the folder.
+- **Wall-damping bug fixed (2026-12-14)** in all three particle cases: `wrx_grad`/`wlx_grad` were declared
+  `(ly1,lz1,lelz,lely)` but indexed `(j,k,ey,ez)`, so ez >= 20 (z > 3.14 m) went out of bounds. In a developed
+  flow this gave NaN particles in x > 2.5, z > 3.14 that ppiclF deleted **silently** (no parout record; ~11%
+  per 0.1 s). Now `(ly1,lz1,lely,lelz)`. `room5x5`/`room5x5_v2` (fluid-only) keep the old declaration; harmless there.
+  Check for silent loss: particles missing between par files (`tools/par_vtu.py`) must equal parout counts.
+- **room5x5_particles_v2** (periodic seeding): hpg-dev 300-step test after the fix, 1000 at t = 0 + 1000 per
+  0.1 s: totals 1000 / 2000 / 2999 at t = 0 / 0.1 / 0.2 s, the 1 missing particle is a parout exit; CFL 0.10,
+  no NaNs. Production not yet sized: 1000 per 0.1 s for 1440 s seeds ~14.4 M (plan >= 128 ranks; seed_batch
+  aborts above 0.9 LPART per rank) and par files would total ~1-2 TB at 1 s output.
+- **room5x5_particles_periodic**: hpg-dev 1000-step test (0.8 s, 99,840 particles, 32 ranks) passed: crossings
+  +x/-x/+z/-z = 29/28/35/27 at t = 0.8 s, particles 99,840 -> 99,286 with all 554 losses in parout (floor,
+  ceiling, outlet); CFL ~0.105, no NaNs. Mesh: 18,075 vertices after periodic merge. Wrap is done by
+  `wrap_particles` after each full step, not by ppiclF's `InitPeriodicX/Z` (its `y1` wrap at the upper face
+  looks wrong). par files are written before the wrap, so x or z can exceed 5 by ~1 mm with the counter not yet
+  updated. The initial field is the walled v2 field: the periodic flow needs its own spin-up before statistics.
+- Full write-up of the 2026-12-14 work: `explainers/2026-12-14-particle-seeding-periodic-bcs*.md`.
 - **Time-averaging is missing** from all room5x5 cases (and from the 2022 v30/v36 cases). `room.usr`
   only declares unused `uavg/vavg/wavg` arrays. `base-case/room.usr` (userchk, ~lines 300–560) has a full
   `avg1/avg2/avg3` + `outpost2` block (files `av1`..`av6`) but averages from step 1 with no reset.
