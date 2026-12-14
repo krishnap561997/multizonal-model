@@ -1,14 +1,14 @@
 #!/bin/bash
 #SBATCH --job-name=room5x5_v2
 #SBATCH --account=bala1s
-#SBATCH --qos=bala1s-b
+#SBATCH --qos=bala1s
 #SBATCH --mail-type=FAIL,END
 ##SBATCH --mail-user=YOUR_EMAIL@ufl.edu
 #SBATCH --nodes=1
 #SBATCH --ntasks=64              # 32 or 64 (SIZE has lpmin=32)
 #SBATCH --cpus-per-task=1
 #SBATCH --mem-per-cpu=4gb
-#SBATCH --time=4-00:00:00
+#SBATCH --time=1-00:00:00
 #SBATCH --output=logfile_%j.out
 ## Quick tests: comment the 2 lines above and use
 ##SBATCH --partition=hpg-dev

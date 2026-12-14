@@ -1,5 +1,16 @@
 # room5x5 — single 5 × 5 × 3.2 m room, statistically overloaded LES
 
+## room5x5_v2: what differs from room5x5, and status
+
+- **Change:** the inlet vanes are at 60° (`userParam07 = 60`; room5x5 uses 40°). This aims the jets more steeply at the floor of the smaller room. Fluid only, with `endTime = 100`.
+- **Inlet speed:** the log prints `room5x5: ACH 5.00 vane angle 60.0 deg -> inlet speed 1.3254 m/s`. ACH sets the vertical velocity component, so 1.3254·sin 60° = 1.7857·sin 40°.
+- **Spin-up run (2026-10-31):** job 48435715, 64 ranks, 6 h 57 min, COMPLETED. It reached t = 100 s (125,000 steps, dt = 8e-4) with a final CFL of 0.103 and no NaNs. The log shows harmless pmix/UCX "connection reset" warnings. An earlier attempt, job 48429339, was cancelled.
+- **Output:** `room0.f00001`–`room0.f00052`, one file every 2 s, about 4.5 GB.
+- **No time-averaging:** `room.usr` doesn't compute any. Use `room0.f00052` (t = 100 s) as the restart field for an averaging case (v3) or as `room0.ini` for a 60° particle run.
+- **Batch settings:** `room.batch` now uses `--qos=bala1s` with a 1-day limit. The 100 s run took about 7 h.
+
+The rest of this README was copied from room5x5 and is written for the 40° case.
+
 This case uses current Nek5000 and ppiclF to simulate a 5 × 5 × 3.2 m room with a centred 4-way cassette, run on 32 or 64 cores on HiPerGator. It was ported from `room_one_v30` (2022).
 
 Build and run were tested with gcc 14.2, Nek5000 master (`d083ef3`) and ppiclF (`72483db`):

@@ -22,7 +22,7 @@ for particles crossing periodic boundaries / zones.
 | folder | purpose | key settings |
 |---|---|---|
 | `room5x5/` | fluid-only spin-up (baseline, 40° vanes) | `userParam05 = 0`, no `startFrom`, `endTime = 600` |
-| `room5x5_v2/` | fluid-only spin-up with 60° vanes (jets aimed more at the floor for the smaller room) | `userParam07 = 60`, `endTime = 100`; inlet ≈ 1.55 m/s |
+| `room5x5_v2/` | fluid-only spin-up with 60° vanes (jets aimed more at the floor for the smaller room) | `userParam07 = 60`, `endTime = 100`; inlet 1.3254 m/s (same vertical velocity as 40°) |
 | `room5x5_particles/` | particle stage, restarts from `room0.ini` = last field of `room5x5` | `userParam05 = 1`, 5 M particles, re-seeding every 1 s |
 
 `base-case/`, `base-case2/` are the earlier failed attempts; `docs/base-case-to-room5x5.md` explains
@@ -126,11 +126,15 @@ sbatch room.batch     # account bala1s, qos bala1s-b (4-day limit), 1 node, 64 r
 - PNG output is gitignored; plots go in `<case>/plots/`.
 
 ## Current status (update this section as work progresses)
-_Last updated 2026-10-31._
+_Last updated 2026-12-14._
 - **room5x5** (40°): hpg-dev 200-step test passed at production size (lx1 = 6, 32 ranks), job 48427833.
   Max CFL 0.142, no NaNs, 13.3 GB total memory. No long run yet.
-- **room5x5_v2** (60°): built; the bala1s-b run to t = 100 s (job 48429339) was cancelled by Krishna
-  because `room.usr` has **no time-averaging**. No output exists.
+- **room5x5_v2** (60°): spin-up to t = 100 s **done**, job 48435715 (64 ranks, 6 h 57 min, COMPLETED).
+  The earlier attempt, job 48429339, was cancelled. Inlet speed 1.3254 m/s, final CFL 0.103, no NaNs.
+  The log has harmless pmix/UCX "connection reset" warnings. Output: `room0.f00001`–`f00052`
+  (every 2 s, ~4.5 GB). No time-averaging, so this gives a spun-up field but no statistics.
+  `room0.f00052` (t = 100 s) can serve as the restart field for averaging (v3) or as `room0.ini`
+  for a 60° particle run. `room.batch` is now set to `--qos=bala1s`, 1 day.
 - **room5x5_particles**: hpg-dev 200-step test passed, job 48433337 (2.5 M particles, 32 ranks,
   restarted from the t = 0.16 s room5x5 test field). Re-seeding worked (1,339 and 1,430 particles
   replaced at t = 0.08 and 0.16 s), max CFL 0.143, no NaNs, 1.39 s/step, 22.2 GB total memory;
@@ -142,7 +146,8 @@ _Last updated 2026-10-31._
   `avg1/avg2/avg3` + `outpost2` block (files `av1`..`av6`) but averages from step 1 with no reset.
   Proposed next step, awaiting Krishna's go-ahead: new folder `room5x5_v3` (from v2) with running means of
   u, v, w and u², v², w², uv, uw, vw, an averaging start time from `room.par`, output at the field write
-  interval. Open question: average within one long run after ~100 s, or spin up 100 s then restart and average.
+  interval. Open question: average within one long run after ~100 s, or restart from the v2 t = 100 s field and
+  average from the start. The second option needs no new spin-up.
 - Plots so far: `room5x5/plots/slice_*.png` from the 200-step test (t = 0.16 s, flow not developed).
 
 ## Conventions
