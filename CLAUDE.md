@@ -26,6 +26,7 @@ for particles crossing periodic boundaries / zones.
 | `room5x5_particles/` | particle stage, restarts from `room0.ini` = last field of `room5x5` | `userParam05 = 1`, 5 M particles, re-seeding every 1 s |
 | `room5x5_particles_v2/` | periodic seeding: a fresh uniform batch every 0.1 s, batches accumulate | 60°, `userParam11 = 0.1` (interval), `userParam12 = 1000` (per batch), `userParam08 = 1000` (t = 0), top-up off, `endTime = 1440` |
 | `room5x5_particles_periodic/` | room periodic in x and z (flow + particles), signed per-particle crossing counters | 60°, `P` faces in `room.box`, rprop 18/19 = net crossings in x/z, t = 0 seeding only (5 M) |
+| `room5x5_periodic/` | fluid-only spin-up of the x/z-periodic room (same mesh as the periodic particle case) | 60°, `userParam05 = 0`, `startFrom = room0.ini` (v2 t = 100 s), `endTime = 100`, field every 2 s |
 
 `base-case/`, `base-case2/` are the earlier failed attempts; `docs/base-case-to-room5x5.md` explains
 why they failed and what room5x5 changed. Each `room5x5*` folder also has `test.batch` (hpg-dev,
@@ -162,6 +163,10 @@ _Last updated 2026-12-14._
   `wrap_particles` after each full step, not by ppiclF's `InitPeriodicX/Z` (its `y1` wrap at the upper face
   looks wrong). par files are written before the wrap, so x or z can exceed 5 by ~1 mm with the counter not yet
   updated. The initial field is the walled v2 field: the periodic flow needs its own spin-up before statistics.
+- **room5x5_periodic** (fluid-only periodic spin-up): hpg-dev 200-step test passed (periodic in x, z = 1 1, fluid-only,
+  60° / 1.3254 m/s, max CFL 0.110, no NaNs). 100 s spin-up submitted 2026-12-14 as job 55700687 (bala1s-b, 64 ranks,
+  1-day limit, ~7 h expected). When done: check CFL/NaNs, compare early/late slices for settling, then copy the last
+  field to `room5x5_particles_periodic/room0.ini`. Whether 100 s is enough is still open (no KE/probe history yet).
 - Full write-up of the 2026-12-14 work: `explainers/2026-12-14-particle-seeding-periodic-bcs*.md`.
 - **Time-averaging is missing** from all room5x5 cases (and from the 2022 v30/v36 cases). `room.usr`
   only declares unused `uavg/vavg/wavg` arrays. `base-case/room.usr` (userchk, ~lines 300–560) has a full
