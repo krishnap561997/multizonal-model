@@ -185,6 +185,18 @@ z is handled the same way. Every `IOPART` steps the running local totals are sum
 room5x5: crossings +x -x +z -z  n1 n2 n3 n4  particles N  t = ...
 ```
 
+**`ncrs(4)`: per-rank event tallies, for checking only.** A local `integer ncrs(4)` with `save` (zeroed by `data ncrs /4*0/`) counts wrap events on each rank: `ncrs(1)` +x (left at x = 5, re-entered at 0), `ncrs(2)` −x, `ncrs(3)` +z, `ncrs(4)` −z. These are the numbers in the log line above and in the smoke-test table. They differ from the per-particle counters:
+
+| | `rprop(JNCX/JNCZ, i)` | `ncrs(1:4)` |
+|---|---|---|
+| Belongs to | one particle | one rank (all its particles) |
+| Sign | signed net count (+x adds 1, −x subtracts 1) | four separate non-negative counts |
+| Moves with the particle between ranks | yes | no, stays on the rank where the wrap happened |
+| Written to par/parout VTU | yes | no, log only |
+| Survives a restart | yes (read back from the par file) | no, restarts at 0 |
+
+`ncrs` counts events, not particles: a particle that crosses +x and then −x adds 1 to each of `ncrs(1)` and `ncrs(2)` while its own counter returns to 0. Crossings by particles that later exit through the floor or outlet stay in the tally. Use it as a sanity check (wrapping happens, signs roughly balanced); use the rprop counters for physics.
+
 **Sign convention:** +1 means the particle left through x = rrx and re-entered at rlx. The unwrapped coordinate is x + n<sub>x</sub>·L<sub>x</sub>, so (n<sub>x</sub>, n<sub>z</sub>) labels the periodic copy of the room a particle is in. That is what the multizonal source–sink bookkeeping needs.
 
 ### Why not ppiclF's built-in periodicity
